@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Werbekennzeichnungs-Checker für Influencer-Posts</title>
+  <meta name="description" content="Prüfhilfe: Ist ein Instagram-Post korrekt als Werbung gekennzeichnet? Demo-Projekt, keine Rechtsberatung.">
+  <style>
+    /* ---------- Grundeinstellungen: Farben & Schrift ---------- */
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1d2330;
+      --muted: #5f6775;
+      --border: #e2e5ea;
+      --accent: #2f5bea;
+      --green: #1f9d55;
+      --green-bg: #e8f6ee;
+      --yellow: #b7791f;
+      --yellow-bg: #fdf5e3;
+      --red: #d64545;
+      --red-bg: #fdecec;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 1.7rem; margin: 8px 0 4px; letter-spacing: -0.01em; }
+    h2 { font-size: 1.15rem; margin: 0 0 12px; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    /* ---------- Pflicht-Hinweis ---------- */
+    .disclaimer {
+      display: flex; gap: 12px; align-items: flex-start;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      font-size: 0.95rem;
+    }
+    .disclaimer strong { display: block; margin-bottom: 2px; }
+    .disclaimer .icon { font-size: 1.3rem; line-height: 1; }
+
+    /* ---------- Eingabe ---------- */
+    label { font-weight: 600; display: block; margin-bottom: 8px; }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      resize: vertical;
+      background: #fbfbfc;
+    }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; }
+
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; align-items: center; }
+    .examples span { color: var(--muted); font-size: 0.9rem; margin-right: 4px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 20px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2448c4; }
+    .btn-secondary { background: #eef0f4; color: var(--text); }
+
+    /* ---------- Ergebnis / Ampel ---------- */
+    #result { display: none; }
+    .verdict {
+      display: flex; gap: 16px; align-items: center;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .verdict.green  { background: var(--green-bg); }
+    .verdict.yellow { background: var(--yellow-bg); }
+    .verdict.red    { background: var(--red-bg); }
+    .traffic-light {
+      flex: 0 0 auto;
+      background: #2b2f38;
+      border-radius: 12px;
+      padding: 6px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .lamp { width: 18px; height: 18px; border-radius: 50%; background: #4a4f5a; }
+    .lamp.on.red    { background: #ff5a5a; box-shadow: 0 0 10px #ff5a5a; }
+    .lamp.on.yellow { background: #ffc531; box-shadow: 0 0 10px #ffc531; }
+    .lamp.on.green  { background: #3ddc84; box-shadow: 0 0 10px #3ddc84; }
+    .verdict h3 { margin: 0 0 4px; font-size: 1.15rem; }
+    .verdict p { margin: 0; }
+
+    .findings { list-style: none; padding: 0; margin: 0; }
+    .findings li {
+      border-left: 4px solid var(--border);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #fafbfc;
+      border-radius: 0 10px 10px 0;
+    }
+    .findings li.ok   { border-left-color: var(--green); }
+    .findings li.warn { border-left-color: var(--yellow); }
+    .findings li.bad  { border-left-color: var(--red); }
+    .findings li.info { border-left-color: var(--accent); }
+    .findings .title { font-weight: 600; }
+    .findings .why { color: var(--muted); font-size: 0.93rem; margin-top: 2px; }
+    mark {
+      background: #fff1b8;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88em;
+      white-space: nowrap;
+    }
+
+    /* ---------- Rechtlicher Hintergrund ---------- */
+    details { border-top: 1px solid var(--border); padding: 12px 0; }
+    details:first-of-type { border-top: none; }
+    summary { cursor: pointer; font-weight: 600; }
+    details p, details ul { color: var(--muted); font-size: 0.95rem; }
+
+    footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 28px; }
+    footer a { color: var(--accent); }
+
+    @media (max-width: 520px) {
+      h1 { font-size: 1.4rem; }
+      .card { padding: 16px; }
+      .btn { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Werbekennzeichnungs-Checker</h1>
+  <p class="subtitle">Prüft Instagram-Captions auf Werbesignale und darauf, ob der Post im DACH-Raum ausreichend als Werbung gekennzeichnet ist.</p>
+
+  <!-- Pflicht-Hinweis -->
+  <div class="disclaimer" role="note">
+    <div class="icon">⚖️</div>
+    <div>
+      <strong>Hinweis</strong>
+      Dieses Tool ist eine Prüfhilfe und Demo-Projekt. Es ersetzt keine Rechtsberatung und berücksichtigt nicht alle Umstände des Einzelfalls.
+    </div>
+  </div>
+
+  <!-- Eingabe -->
+  <section class="card">
+    <label for="caption">Text des Posts (Caption) einfügen</label>
+    <textarea id="caption" placeholder="z. B. „Werbung | Mein neues Lieblingsprodukt von @marke …“"></textarea>
+
+    <div class="examples">
+      <span>Beispiele:</span>
+      <button class="chip" data-example="green">🟢 Korrekt gekennzeichnet</button>
+      <button class="chip" data-example="yellow">🟡 Versteckte Kennzeichnung</button>
+      <button class="chip" data-example="red">🔴 Keine Kennzeichnung</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="checkBtn">Post prüfen</button>
+      <button class="btn btn-secondary" id="clearBtn">Leeren</button>
+    </div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section class="card" id="result" aria-live="polite">
+    <div class="verdict" id="verdict">
+      <div class="traffic-light" aria-hidden="true">
+        <div class="lamp red"></div>
+        <div class="lamp yellow"></div>
+        <div class="lamp green"></div>
+      </div>
+      <div>
+        <h3 id="verdictTitle"></h3>
+        <p id="verdictText"></p>
+      </div>
+    </div>
+    <h2>Gefundene Signale &amp; Begründung</h2>
+    <ul class="findings" id="findings"></ul>
+  </section>
+
+  <!-- Rechtlicher Hintergrund -->
+  <section class="card">
+    <h2>Rechtlicher Hintergrund (kurz erklärt)</h2>
+    <details>
+      <summary>§ 5a Abs. 4 UWG – Kommerziellen Zweck kenntlich machen</summary>
+      <p>Wer den kommerziellen Zweck einer geschäftlichen Handlung nicht kenntlich macht, handelt unlauter, wenn sich der Zweck nicht schon klar aus den Umständen ergibt. Bei Influencer-Posts gilt das vor allem dann, wenn für die Werbung ein Entgelt oder eine ähnliche Gegenleistung (z. B. kostenlose Produkte) geflossen ist.</p>
+    </details>
+    <details>
+      <summary>§ 6 DDG – Kommerzielle Kommunikation in digitalen Diensten</summary>
+      <p>Das Digitale-Dienste-Gesetz (Nachfolger des TMG) verlangt, dass kommerzielle Kommunikation klar als solche erkennbar ist und die Person bzw. das Unternehmen, in dessen Auftrag sie erfolgt, identifizierbar ist.</p>
+    </details>
+    <details>
+      <summary>§ 22 MStV – Werbung in Telemedien</summary>
+      <p>Nach dem Medienstaatsvertrag muss Werbung als solche klar erkennbar und vom übrigen Inhalt eindeutig getrennt sein.</p>
+    </details>
+    <details>
+      <summary>Leitfaden der Medienanstalten „Werbekennzeichnung bei Online-Medien“</summary>
+      <ul>
+        <li>Empfohlen werden die Begriffe <strong>„Werbung“</strong> oder <strong>„Anzeige“</strong>.</li>
+        <li>Die Kennzeichnung soll <strong>auf den ersten Blick</strong> sichtbar sein, also am Anfang des Posts, nicht erst nach „mehr anzeigen“ oder versteckt zwischen Hashtags.</li>
+        <li>Englische Begriffe wie „#ad“, „sponsored“ oder „#collab“ gelten auf deutschsprachigen Kanälen als <strong>nicht ausreichend deutlich</strong>.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Wie prüft das Tool? (Grenzen)</summary>
+      <p>Das Tool sucht mit festen Suchmustern nach typischen Wörtern und Zeichen im Text. Es erkennt keine Bilder, Videos, Story-Sticker oder das Instagram-Label „Bezahlte Partnerschaft“ und weiß nicht, ob tatsächlich eine Gegenleistung geflossen ist. Die Erläuterungen beziehen sich auf deutsches Recht; in Österreich und der Schweiz gelten eigene, teils ähnliche Regeln.</p>
+    </details>
+  </section>
+
+  <footer>
+    Demo-Projekt · Keine Rechtsberatung · Alle Daten bleiben in deinem Browser, nichts wird gespeichert oder übertragen.
+  </footer>
+</main>
+
+<script>
+/* =====================================================================
+   1) BEISPIEL-POSTS (Marken sind frei erfunden)
+   ===================================================================== */
+const EXAMPLES = {
+  green:
+`Werbung | In Kooperation mit @lumora.skin ✨
+
+Seit drei Wochen teste ich das neue Vitamin-C-Serum und bin wirklich begeistert – meine Haut wirkt viel frischer!
+
+Mit meinem Code LENA15 spart ihr 15 % im Shop. Link in Bio 💛
+
+#skincare #hautpflege #glowup`,
+
+  yellow:
+`Mein neuer Morgen-Lieblingsbegleiter ☕️ Der Kaffee von @nordwerk.coffee schmeckt einfach unglaublich nussig und mild.
+
+Mit dem Code KAFFEE10 bekommt ihr 10 % Rabatt auf eure erste Bestellung. Link in Bio!
+
+#coffee #morningroutine #kaffeeliebe #slowliving #werbung #homebarista #coffeetime #instacoffee`,
+
+  red:
+`Endlich ist er da – mein neuer Lieblingsduft von @maison.verano 😍🌸
+
+Riecht nach Sommer, Urlaub und guter Laune. Wurde mir freundlicherweise zur Verfügung gestellt, aber ich hätte ihn mir sowieso gekauft!
+
+Mit meinem Code SOMMER20 spart ihr 20 %. Alle Infos: amzn.to/3xYzAbc
+
+#perfume #summervibes #ootd`
+};
+
+/* =====================================================================
+   2) SUCHMUSTER (sogenannte "reguläre Ausdrücke")
+   \b = Wortgrenze, i = Groß-/Kleinschreibung egal
+   ===================================================================== */
+
+// Werbesignale: Was deutet darauf hin, dass es sich um Werbung handeln könnte?
+const SIGNALS = [
+  {
+    key: 'mention',
+    label: 'Markennennung per @-Tag',
+    pattern: /(^|[^\w.@])(@[a-z0-9._]{2,30})/gi,
+    group: 2,
+    why: 'Ein verlinktes Profil (z. B. einer Marke) kann auf eine Kooperation hinweisen. Allein ist das noch kein Beweis für Werbung, aber ein typisches Signal.'
+  },
+  {
+    key: 'discount',
+    label: 'Rabattcode / Rabatt',
+    pattern: /\b(rabatt\w*|gutschein\w*|code|discount)\b|\d+\s?%|\b(spar(e|en|t|st)?|sparen)\b/gi,
+    why: 'Rabattcodes und Preisvorteile fördern den Absatz eines Unternehmens und sind ein starkes Indiz für einen kommerziellen Zweck.'
+  },
+  {
+    key: 'link',
+    label: 'Affiliate- oder Shop-Link',
+    pattern: /\b(amzn\.to\S*|amazon\.[a-z.]+\/\S*|rstyle\.me\S*|liketoknow\.it\S*|shopltk\S*|ltk\b|bit\.ly\S*|go\.magik\.ly\S*|link\s+in\s+(der\s+|meiner\s+)?bio|affiliate[\w-]*|provisionslink)/gi,
+    why: 'Affiliate- und Shop-Links bringen oft eine Provision ein. Damit liegt in der Regel ein kommerzieller Zweck vor.'
+  },
+  {
+    key: 'coop',
+    label: 'Kooperations-Formulierung',
+    pattern: /\b(in\s+kooperation\s+mit|kooperation|zur\s+verf(ü|ue)gung\s+gestellt|pr[\s-]?sample|gesponsert|sponsored\s+by|bezahlte\s+partnerschaft|kostenlos\s+erhalten|geschenkt\s+bekommen)\b/gi,
+    why: 'Solche Formulierungen deuten darauf hin, dass eine Gegenleistung (Geld, Produkte) geflossen ist.'
+  }
+];
+
+// Deutsche Kennzeichnung, die der Leitfaden empfiehlt
+const GERMAN_LABEL = /#?\b(werbung|anzeige|entgeltliche\s+einschaltung)\b/gi;
+
+// Englische Begriffe, die allein nicht ausreichen
+const ENGLISH_LABEL = /(#ad\b|#ads\b|\badvertisement\b|#?\bsponsored\b|#?\bpr[\s-]?sample\b|#collab\b|#?\bpaid\s+partnership\b|#partner\b)/gi;
+
+// Wie viele Zeichen gelten als "Anfang des Textes"?
+const START_LIMIT = 80;
+
+/* =====================================================================
+   3) HILFSFUNKTIONEN
+   ===================================================================== */
+
+// Sonderzeichen unschädlich machen, bevor wir Text in die Seite einfügen
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Alle Treffer eines Suchmusters sammeln (mit Position im Text)
+function findAll(text, pattern, group = 0) {
+  const results = [];
+  pattern.lastIndex = 0;
+  let m;
+  while ((m = pattern.exec(text)) !== null) {
+    const value = m[group] || m[0];
+    const index = m.index + m[0].indexOf(value);
+    results.push({ value: value.trim(), index });
+    if (m[0].length === 0) pattern.lastIndex++;
+  }
+  return results;
+}
+
+// Treffer ohne Doppelungen (Groß-/Kleinschreibung egal)
+function unique(values) {
+  const seen = new Set();
+  return values.filter(v => {
+    const k = v.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// Steht ein Treffer mitten in einem Block aus vielen Hashtags?
+function isHiddenInHashtags(text, index, length) {
+  const before = text.slice(Math.max(0, index - 120), index);
+  const after = text.slice(index + length, index + length + 120);
+  const tagsAround = (before.match(/#\w+/g) || []).length + (after.match(/#\w+/g) || []).length;
+  return tagsAround >= 3;
+}
+
+/* =====================================================================
+   4) DIE EIGENTLICHE PRÜFUNG
+   ===================================================================== */
+function analyse(text) {
+  const findings = [];
+
+  // --- a) Werbesignale suchen ---
+  let signalCount = 0;
+  for (const s of SIGNALS) {
+    const hits = unique(findAll(text, s.pattern, s.group).map(h => h.value));
+    if (hits.length) {
+      signalCount += hits.length;
+      findings.push({ type: 'info', title: `${s.label}: ${hits.map(h => `<mark>${escapeHtml(h)}</mark>`).join(' ')}`, why: s.why });
+    }
+  }
+
+  // --- b) Kennzeichnung suchen ---
+  const germanHits = findAll(text, GERMAN_LABEL);
+  const englishHits = unique(findAll(text, ENGLISH_LABEL).map(h => h.value));
+  const leadingText = text.trimStart();
+  const offset = text.length - leadingText.length;
+
+  let labelStatus = 'none'; // none | good | misplaced | englishOnly
+  if (germanHits.length) {
+    // Gute Kennzeichnung = am Anfang und nicht zwischen Hashtags versteckt
+    const good = germanHits.find(h => (h.index - offset) < START_LIMIT && !isHiddenInHashtags(text, h.index, h.value.length));
+    if (good) {
+      labelStatus = 'good';
+      findings.push({
+        type: 'ok',
+        title: `Deutsche Kennzeichnung am Anfang: <mark>${escapeHtml(good.value)}</mark>`,
+        why: 'Der Begriff „Werbung“ bzw. „Anzeige“ steht gut sichtbar am Anfang. Das entspricht der Empfehlung im Leitfaden der Medienanstalten.'
+      });
+    } else {
+      labelStatus = 'misplaced';
+      const h = germanHits[0];
+      const hidden = isHiddenInHashtags(text, h.index, h.value.length);
+      findings.push({
+        type: 'warn',
+        title: `Kennzeichnung ${hidden ? 'zwischen Hashtags versteckt' : 'nicht am Anfang'}: <mark>${escapeHtml(h.value)}</mark>`,
+        why: hidden
+          ? 'Zwischen vielen Hashtags geht die Kennzeichnung leicht unter. Nach dem Leitfaden muss sie auf den ersten Blick erkennbar sein, also am Anfang des Posts.'
+          : 'Die Kennzeichnung steht erst weiter hinten im Text. Bei Instagram ist dieser Teil oft erst nach „mehr anzeigen“ sichtbar. Empfohlen ist eine Kennzeichnung ganz am Anfang.'
+      });
+    }
+  }
+
+  if (englishHits.length) {
+    const onlyEnglish = labelStatus === 'none';
+    if (onlyEnglish) labelStatus = 'englishOnly';
+    findings.push({
+      type: onlyEnglish ? 'warn' : 'info',
+      title: `Englischer Begriff: ${englishHits.map(h => `<mark>${escapeHtml(h)}</mark>`).join(' ')}`,
+      why: onlyEnglish
+        ? 'Laut Leitfaden der Medienanstalten sind englische Begriffe wie „#ad“, „sponsored“ oder „#collab“ auf deutschsprachigen Kanälen nicht ausreichend deutlich. Besser: „Werbung“ oder „Anzeige“.'
+        : 'Zusätzlich zur deutschen Kennzeichnung verwendet. Das ist unschädlich, ersetzt aber allein nicht „Werbung“ oder „Anzeige“.'
+    });
+  }
+
+  // --- c) Ampel bestimmen ---
+  let level, title, summary;
+  if (labelStatus === 'good') {
+    level = 'green';
+    title = 'Grün: korrekt gekennzeichnet';
+    summary = 'Der Post ist am Anfang deutlich als Werbung gekennzeichnet.';
+  } else if (labelStatus === 'misplaced' || labelStatus === 'englishOnly') {
+    level = 'yellow';
+    title = 'Gelb: Kennzeichnung unklar oder schlecht platziert';
+    summary = labelStatus === 'englishOnly'
+      ? 'Es gibt nur einen englischen Hinweis. Für deutschsprachiges Publikum ist das wahrscheinlich nicht deutlich genug.'
+      : 'Eine Kennzeichnung ist vorhanden, aber nicht auf den ersten Blick erkennbar.';
+  } else if (signalCount > 0) {
+    level = 'red';
+    title = 'Rot: Werbesignale ohne ausreichende Kennzeichnung';
+    summary = 'Der Text enthält typische Werbesignale, aber keine Kennzeichnung als „Werbung“ oder „Anzeige“.';
+    findings.push({
+      type: 'bad',
+      title: 'Keine Kennzeichnung gefunden',
+      why: 'Wenn eine Gegenleistung geflossen ist, muss der kommerzielle Zweck nach § 5a Abs. 4 UWG, § 6 DDG und § 22 MStV klar erkennbar sein. Empfehlung: „Werbung“ oder „Anzeige“ an den Anfang setzen.'
+    });
+  } else {
+    level = 'green';
+    title = 'Grün: keine Werbesignale gefunden';
+    summary = 'Im Text wurden keine typischen Werbesignale erkannt. Bilder, Videos und Umstände außerhalb des Textes prüft das Tool nicht.';
+  }
+
+  if (findings.length === 0) {
+    findings.push({ type: 'ok', title: 'Keine Auffälligkeiten', why: 'Weder Werbesignale noch Kennzeichnungen gefunden.' });
+  }
+
+  return { level, title, summary, findings };
+}
+
+/* =====================================================================
+   5) ERGEBNIS ANZEIGEN
+   ===================================================================== */
+function render(result) {
+  const box = document.getElementById('result');
+  const verdict = document.getElementById('verdict');
+  verdict.className = 'verdict ' + result.level;
+  verdict.querySelectorAll('.lamp').forEach(l => {
+    l.classList.toggle('on', l.classList.contains(result.level));
+  });
+  document.getElementById('verdictTitle').textContent = result.title;
+  document.getElementById('verdictText').textContent = result.summary;
+
+  document.getElementById('findings').innerHTML = result.findings.map(f =>
+    `<li class="${f.type}"><div class="title">${f.title}</div><div class="why">${f.why}</div></li>`
+  ).join('');
+
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* =====================================================================
+   6) KNÖPFE MIT FUNKTIONEN VERBINDEN
+   ===================================================================== */
+const input = document.getElementById('caption');
+
+document.getElementById('checkBtn').addEventListener('click', () => {
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  render(analyse(input.value));
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  input.value = '';
+  document.getElementById('result').style.display = 'none';
+  input.focus();
+});
+
+document.querySelectorAll('[data-example]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    input.value = EXAMPLES[btn.dataset.example];
+    render(analyse(input.value));
+  });
+});
+</script>
+</body>
+</html>
